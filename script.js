@@ -4,36 +4,81 @@ const addNoteBtn = document.getElementById("addNoteBtn");
 const notesGrid = document.getElementById("notesGrid");
 const countText = document.getElementById("countText");
 
-// load saved notes (localStorage "fake DB")
-let notes = JSON.parse(localStorage.getItem("notes")) || [];
+// NOTES STATE (now comes from backend)
+let notes = [];
 
-/* SAVE TO STORAGE */
-function save(){
-  localStorage.setItem("notes", JSON.stringify(notes));
+/* FETCH NOTES FROM SERVER */
+async function loadNotes(){
+  const res = await fetch("/notes");
+  notes = await res.json();
+  render();
 }
 
-/* UPDATE UI COUNT (+1) */
-function updateCount(){
-  countText.textContent = `${notes.length} note${notes.length !== 1 ? "s" : ""}`;
+/* SAVE NOTE TO SERVER */
+async function saveNote(note){
+  await fetch("/notes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(note)
+  });
+
+  loadNotes();
 }
 
-/* RENDER NOTES */
+/* DELETE NOTE */
+async function deleteNote(index){
+  await fetch(`/notes/${index}`, {
+    method: "DELETE"
+  });
+
+  loadNotes();
+}
+
+/* EDIT NOTE */
+async function editNote(index){
+
+  const updated = prompt("Edit note:", notes[index].text);
+
+  if(updated && updated.trim()){
+
+    await fetch(`/notes/${index}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: updated })
+    });
+
+    loadNotes();
+  }
+}
+
+/* ADD NOTE */
+function add(){
+
+  const value = noteInput.value.trim();
+  if(!value) return;
+
+  saveNote({
+    text: value,
+    date: new Date().toLocaleString()
+  });
+
+  noteInput.value = "";
+}
+
+/* RENDER UI */
 function render(){
 
   notesGrid.innerHTML = "";
 
-  // empty state (no notes)
   if(notes.length === 0){
     notesGrid.innerHTML = `
-       
-    <p style="color:gray;font-size:14px;">
+      <p style="color:gray;font-size:14px;">
         Your story starts with one note🖊️
       </p>`;
-    updateCount();
+    countText.textContent = "0 notes";
     return;
   }
 
-  // create cards dynamically
   notes.forEach((n, i) => {
 
     const card = document.createElement("div");
@@ -50,73 +95,30 @@ function render(){
     const actions = document.createElement("div");
     actions.className = "actions";
 
-    // EDIT BUTTON
     const editBtn = document.createElement("button");
     editBtn.className = "edit";
     editBtn.textContent = "Edit";
-
     editBtn.onclick = () => editNote(i);
 
-    // DELETE BUTTON
     const deleteBtn = document.createElement("button");
     deleteBtn.className = "delete";
     deleteBtn.textContent = "Delete";
-
     deleteBtn.onclick = () => deleteNote(i);
 
     actions.append(editBtn, deleteBtn);
-
     card.append(text, date, actions);
 
     notesGrid.appendChild(card);
   });
 
-  updateCount();
-}
-
-/* ADD NOTE */
-function add(){
-
-  const value = noteInput.value.trim();
-
-  if(!value) return;
-
-  notes.push({
-    text:value,
-    date:new Date().toLocaleString()
-  });
-
-  noteInput.value = "";
-
-  save();
-  render();
-}
-
-/* DELETE NOTE */
-function deleteNote(i){
-  notes.splice(i,1);
-  save();
-  render();
-}
-
-/* EDIT NOTE */
-function editNote(i){
-
-  const updated = prompt("Edit note:", notes[i].text);
-
-  if(updated && updated.trim()){
-    notes[i].text = updated;
-    save();
-    render();
-  }
+  countText.textContent = `${notes.length} notes`;
 }
 
 /* EVENTS */
 addNoteBtn.onclick = add;
-
-noteInput.addEventListener("keypress",(e)=>{
+noteInput.addEventListener("keypress", e => {
   if(e.key === "Enter") add();
 });
 
-/* INITIAL LOAD */
-render();
+/* INIT */
+loadNotes();
