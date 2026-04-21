@@ -3,18 +3,30 @@ const noteInput = document.getElementById("noteInput");
 const addNoteBtn = document.getElementById("addNoteBtn");
 const notesGrid = document.getElementById("notesGrid");
 const countText = document.getElementById("countText");
+const searchInput = document.getElementById("searchInput");
 
-// NOTES STATE (now comes from backend)
 let notes = [];
 
-/* FETCH NOTES FROM SERVER */
-async function loadNotes(){
-  const res = await fetch("/notes");
-  notes = await res.json();
-  render();
+/* LOADING STATE */
+function showLoading(){
+  notesGrid.innerHTML = `<p style="color:gray;">Loading...</p>`;
 }
 
-/* SAVE NOTE TO SERVER */
+/* FETCH NOTES */
+async function loadNotes(){
+  try{
+    showLoading();
+
+    const res = await fetch("/notes");
+    notes = await res.json();
+
+    render();
+  } catch(err){
+    notesGrid.innerHTML = `<p style="color:red;">Failed to load notes</p>`;
+  }
+}
+
+/* SAVE NOTE */
 async function saveNote(note){
   await fetch("/notes", {
     method: "POST",
@@ -26,8 +38,12 @@ async function saveNote(note){
 }
 
 /* DELETE NOTE */
-async function deleteNote(index){
-  await fetch(`/notes/${index}`, {
+async function deleteNote(id){
+
+  const confirmDelete = confirm("Delete this note?");
+  if(!confirmDelete) return;
+
+  await fetch(`/notes/${id}`, {
     method: "DELETE"
   });
 
@@ -35,13 +51,14 @@ async function deleteNote(index){
 }
 
 /* EDIT NOTE */
-async function editNote(index){
+async function editNote(id){
 
-  const updated = prompt("Edit note:", notes[index].text);
+  const note = notes.find(n => n.id === id);
+  const updated = prompt("Edit note:", note.text);
 
   if(updated && updated.trim()){
 
-    await fetch(`/notes/${index}`, {
+    await fetch(`/notes/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: updated })
@@ -65,21 +82,25 @@ function add(){
   noteInput.value = "";
 }
 
-/* RENDER UI */
-function render(){
+/* RENDER */
+function render(filter = ""){
 
   notesGrid.innerHTML = "";
 
-  if(notes.length === 0){
+  const filteredNotes = notes.filter(n =>
+    n.text.toLowerCase().includes(filter.toLowerCase())
+  );
+
+  if(filteredNotes.length === 0){
     notesGrid.innerHTML = `
       <p style="color:gray;font-size:14px;">
-        Your story starts with one note🖊️
+        No matching notes
       </p>`;
     countText.textContent = "0 notes";
     return;
   }
 
-  notes.forEach((n, i) => {
+  filteredNotes.forEach((n) => {
 
     const card = document.createElement("div");
     card.className = "note";
@@ -98,12 +119,12 @@ function render(){
     const editBtn = document.createElement("button");
     editBtn.className = "edit";
     editBtn.textContent = "Edit";
-    editBtn.onclick = () => editNote(i);
+    editBtn.onclick = () => editNote(n.id);
 
     const deleteBtn = document.createElement("button");
     deleteBtn.className = "delete";
     deleteBtn.textContent = "Delete";
-    deleteBtn.onclick = () => deleteNote(i);
+    deleteBtn.onclick = () => deleteNote(n.id);
 
     actions.append(editBtn, deleteBtn);
     card.append(text, date, actions);
@@ -111,13 +132,19 @@ function render(){
     notesGrid.appendChild(card);
   });
 
-  countText.textContent = `${notes.length} notes`;
+  countText.textContent = `${filteredNotes.length} note${filteredNotes.length !== 1 ? "s" : ""}`;
 }
 
 /* EVENTS */
 addNoteBtn.onclick = add;
+
 noteInput.addEventListener("keypress", e => {
   if(e.key === "Enter") add();
+});
+
+/* SEARCH */
+searchInput.addEventListener("input", (e)=>{
+  render(e.target.value);
 });
 
 /* INIT */

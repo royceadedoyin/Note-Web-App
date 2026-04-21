@@ -11,7 +11,6 @@
 
 <body>
 
-<!-- Top Header / Branding -->
 <header class="topbar">
   <div class="brand">
     <div class="logo-dot"></div>
@@ -19,24 +18,25 @@
   </div>
 </header>
 
-<!-- Main App Container -->
 <main class="app">
 
-  <!-- Input Section -->
   <section class="input-area">
     <input id="noteInput" type="text" placeholder="It's empty, suspiciously empty..." />
     <button id="addNoteBtn">Add</button>
   </section>
 
-  <!-- Simple state info -->
+  <!-- NEW: search input -->
+  <section class="search-area" style="margin-bottom:15px;">
+    <input id="searchInput" type="text" placeholder="Search notes..." />
+  </section>
+
   <section class="stats">
     <p id="countText">0 notes</p>
   </section>
 
-  <!-- Notes Grid -->
   <section id="notesGrid"></section>
 </main>
-<script src="script.js"></script>
 
+<script src="script.js"></script>
 </body>
 </html>

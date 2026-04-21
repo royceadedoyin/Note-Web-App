@@ -1,49 +1,65 @@
 const express = require("express");
-const fs = require("fs");
+const sqlite3 = require("sqlite3").verbose();
+
 const app = express();
 
 app.use(express.json());
 app.use(express.static(".")); // serve frontend
 
-const FILE = "./data.json";
+// connect to database (creates file if not exists)
+const db = new sqlite3.Database("./notes.db");
 
-/* READ DATA */
-function readData(){
-  return JSON.parse(fs.readFileSync(FILE));
-}
-
-/* WRITE DATA */
-function writeData(data){
-  fs.writeFileSync(FILE, JSON.stringify(data, null, 2));
-}
+// create table
+db.run(`
+  CREATE TABLE IF NOT EXISTS notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    text TEXT,
+    date TEXT
+  )
+`);
 
 /* GET NOTES */
 app.get("/notes", (req, res) => {
-  res.json(readData());
+  db.all("SELECT * FROM notes ORDER BY id DESC", [], (err, rows) => {
+    if (err) return res.status(500).json(err);
+    res.json(rows);
+  });
 });
 
 /* ADD NOTE */
 app.post("/notes", (req, res) => {
-  const data = readData();
-  data.push(req.body);
-  writeData(data);
-  res.json({ success: true });
+  const { text, date } = req.body;
+
+  db.run(
+    "INSERT INTO notes (text, date) VALUES (?, ?)",
+    [text, date],
+    function (err) {
+      if (err) return res.status(500).json(err);
+      res.json({ id: this.lastID });
+    }
+  );
 });
 
 /* DELETE NOTE */
 app.delete("/notes/:id", (req, res) => {
-  const data = readData();
-  data.splice(req.params.id, 1);
-  writeData(data);
-  res.json({ success: true });
+  db.run("DELETE FROM notes WHERE id = ?", [req.params.id], err => {
+    if (err) return res.status(500).json(err);
+    res.json({ success: true });
+  });
 });
 
 /* EDIT NOTE */
 app.put("/notes/:id", (req, res) => {
-  const data = readData();
-  data[req.params.id].text = req.body.text;
-  writeData(data);
-  res.json({ success: true });
+  const { text } = req.body;
+
+  db.run(
+    "UPDATE notes SET text = ? WHERE id = ?",
+    [text, req.params.id],
+    err => {
+      if (err) return res.status(500).json(err);
+      res.json({ success: true });
+    }
+  );
 });
 
 app.listen(3000, () => {
